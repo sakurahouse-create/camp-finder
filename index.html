@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3a2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="キャンプ場">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>山麓キャンプ場ファインダー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 設計: 登山の前後に泊まる車横付けキャンプ場を、料金と営業期間で絞り込む道具。上に条件、下に結果、比較は下部バー。 */
+:root{
+  --bg:#f3f5f2; --surface:#ffffff; --ink:#1b2a22; --muted:#5b6b62; --line:#d8dfda;
+  --accent:#1f5d46; --accent-ink:#ffffff; --accent-soft:#e0eee7;
+  --good:#1d7a4b; --good-soft:#dff3e7; --warn:#a15c00; --warn-soft:#fdf0d5; --bad:#a3382c; --bad-soft:#f9e1de;
+  --display:"Zen Kaku Gothic New","Noto Sans JP",system-ui,sans-serif; --body:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101714; --surface:#18221d; --ink:#e6eee9; --muted:#9bb0a5; --line:#2b3a32;
+  --accent:#6fc7a0; --accent-ink:#0b1a13; --accent-soft:#1f3329;
+  --good:#6fd39b; --good-soft:#1b3a2a; --warn:#f0b455; --warn-soft:#3a2c12; --bad:#f08a7d; --bad-soft:#3c1d19; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#101714; --surface:#18221d; --ink:#e6eee9; --muted:#9bb0a5; --line:#2b3a32;
+  --accent:#6fc7a0; --accent-ink:#0b1a13; --accent-soft:#1f3329;
+  --good:#6fd39b; --good-soft:#1b3a2a; --warn:#f0b455; --warn-soft:#3a2c12; --bad:#f08a7d; --bad-soft:#3c1d19; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;padding-bottom:84px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+a{color:var(--accent)}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+header.top{padding:20px 0 12px}
+header.top h1{font-size:24px;line-height:1.25}
+header.top p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.notice{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--warn-soft);color:var(--ink);font-size:13px;border-left:4px solid var(--warn)}
+</style>
+<header class="top"><div class="wrap">
+  <h1>山麓キャンプ場ファインダー</h1>
+  <p>土曜の登山のあとに泊まって、日曜の朝早く出発する人向け。車を横付けできるオートサイトを、料金の安い順に比べます。</p>
+  <div class="notice" id="notice"></div>
+</div></header>
+
+<style>
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.field select,.field input[type=text],.field input[type=number],.field input[type=search]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chk{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-size:13.5px;user-select:none}
+.chk input{accent-color:var(--accent);margin:0}
+.chk:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
+.sumrow{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin:6px 0 2px;color:var(--muted);font-size:13px}
+.sumrow b{color:var(--ink);font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 13px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.btn.small{padding:5px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<main class="wrap">
+  <section class="panel" aria-label="絞り込み">
+    <div class="grid">
+      <div class="field"><label for="q">山・地名で検索</label><input id="q" type="search" placeholder="例: 大山、蒜山、石鎚"></div>
+      <div class="field"><label for="pref">県</label><select id="pref"><option value="">すべて</option></select></div>
+      <div class="field"><label for="sort">並べ替え</label>
+        <select id="sort"><option value="cost">料金が安い順</option><option value="drive">浅口から近い順</option><option value="name">名前順</option></select></div>
+      <div class="field"><label for="adults">大人の人数</label><input id="adults" type="number" min="1" max="8" value="1" inputmode="numeric"></div>
+      <div class="field"><label for="maxp">上限(1泊の合計円)</label><input id="maxp" type="number" min="0" step="500" placeholder="例: 4000" inputmode="numeric"></div>
+      <div class="field"><label for="month">泊まる月</label><select id="month"></select></div>
+    </div>
+    <div class="checks">
+      <label class="chk"><input type="checkbox" id="fAuto" checked>車を横付けできる(確認済み)</label>
+      <label class="chk"><input type="checkbox" id="fOpen" checked>その月に営業</label>
+      <label class="chk"><input type="checkbox" id="fLate">遅い到着OK(18時以降)</label>
+      <label class="chk"><input type="checkbox" id="fPow">電源あり</label>
+      <label class="chk"><input type="checkbox" id="fPrice">料金が分かるものだけ</label>
+      <label class="chk"><input type="checkbox" id="fFav">お気に入りだけ</label>
+    </div>
+  </section>
+
+  <div class="sumrow" id="summary"></div>
+  <section id="list" aria-live="polite"></section>
+
+  <section class="panel" id="addPanel">
+    <h2 style="font-size:17px">自分で追加する</h2>
+    <p style="margin:4px 0 10px;color:var(--muted);font-size:13px">見つけたキャンプ場を足せます。このブラウザにだけ保存されます。</p>
+    <form id="addForm" class="grid" autocomplete="off">
+      <div class="field"><label for="aName">名前</label><input id="aName" type="text" required></div>
+      <div class="field"><label for="aPref">県</label><input id="aPref" type="text" placeholder="例: 岡山"></div>
+      <div class="field"><label for="aMtn">近い山・地名</label><input id="aMtn" type="text"></div>
+      <div class="field"><label for="aSite">サイト料金(円/泊)</label><input id="aSite" type="number" min="0" inputmode="numeric"></div>
+      <div class="field"><label for="aAdult">1人あたり(円)</label><input id="aAdult" type="number" min="0" inputmode="numeric"></div>
+      <div class="field"><label for="aDrive">浅口から(分)</label><input id="aDrive" type="number" min="0" inputmode="numeric"></div>
+      <div class="field"><label for="aAuto">車の横付け</label><select id="aAuto"><option value="yes">できる</option><option value="unknown">未確認</option></select></div>
+      <div class="field" style="align-self:end"><button class="btn primary" type="submit">追加</button></div>
+    </form>
+  </section>
+  <p style="color:var(--muted);font-size:12.5px;margin:0 0 16px" id="foot"></p>
+</main>
+
+<style>
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:8px}
+.card.closed{opacity:.72}
+.card .head{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.card h3{font-size:17px;line-height:1.3}
+.sub{color:var(--muted);font-size:13px}
+.price{text-align:right;min-width:104px}
+.price .n{font-family:var(--display);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.price .n.free{color:var(--good)}
+.price .l{font-size:11.5px;color:var(--muted)}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.b{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--ink);white-space:nowrap}
+.b.good{background:var(--good-soft);color:var(--good)}
+.b.warn{background:var(--warn-soft);color:var(--warn)}
+.b.bad{background:var(--bad-soft);color:var(--bad)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 14px;font-size:13.5px;margin:0}
+.facts dt{color:var(--muted);font-size:12px}
+.facts dd{margin:0 0 4px}
+.note{font-size:13px;color:var(--muted);margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.actions label{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.actions input[type=checkbox]{accent-color:var(--accent)}
+.star{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;padding:4px;color:var(--muted)}
+.star[aria-pressed=true]{color:#d99a00}
+.memo{width:100%;min-height:54px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13.5px}
+.empty{padding:28px 12px;text-align:center;color:var(--muted)}
+</style>
+
+<style>
+.cmpbar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:none;z-index:5}
+.cmpbar.on{display:block}
+.cmpbar .in{max-width:980px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.modal.on{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:980px;max-height:90%;overflow:auto;border-radius:14px 14px 0 0;padding:16px}
+.sheet table{border-collapse:collapse;width:100%;min-width:520px;font-size:13.5px}
+.sheet th,.sheet td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.sheet th{color:var(--muted);font-weight:500;width:96px;font-size:12.5px}
+.sheet thead th{font-family:var(--display);color:var(--ink);font-size:14px}
+.sheet td.best{background:var(--good-soft);font-weight:700}
+.tablewrap{overflow-x:auto}
+</style>
+<div class="cmpbar" id="cmpbar"><div class="in"><span id="cmpTxt" class="sub"></span><span style="display:flex;gap:8px"><button class="btn small" id="cmpClear" type="button">選択を解除</button><button class="btn primary" id="cmpGo" type="button">比較する</button></span></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 id="mTitle" style="font-size:18px">キャンプ場の比較</h2><button class="btn small" id="mClose" type="button">閉じる</button></div>
+  <div class="tablewrap" id="mBody"></div>
+</div></div>
+
+<script>
+/* ===== データ =====
+ site: 1泊1区画の最安オートサイト(円)。adult: 大人1人あたりの加算(円)。null は未確認。
+ ref: サイト料金が不明なときの目安総額(大人2+子2)。months: 営業月。maybe: 積雪などで休業のことがある月。
+ drive: 浅口市からの目安(分)。実際の経路で確認してください。conf: 情報の確かさ(hi/mid/low)。*/
+const CAMPS=[
+{id:"nakahiruzen",name:"中蒜山オートキャンプ場",pref:"岡山",area:"真庭市・蒜山高原",mtn:"蒜山三座",auto:"yes",power:"不明",site:2000,adult:0,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"不明(管理人宅に連絡)",late:null,drive:105,conf:"mid",src:"https://hinata.me/article/1328537139411108755",note:"普通車2,000円ほどで入場料なし。連絡先と支払い先は管理人宅。冬は積雪があり、準備が必要。車で約5分にスーパー。"},
+{id:"ryokusuiko",name:"緑水湖オートキャンプ場",pref:"鳥取",area:"南部町",mtn:"大山(眺望)",auto:"yes",power:"全区画",site:4500,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"不明",late:null,drive:150,conf:"mid",src:"https://hinata.me/article/1282964971831116786",note:"1区画10m四方で、各サイトに水道付き洗い場と電源。4,500円〜/区画。人数加算は要確認。"},
+{id:"hojo",name:"北条オートキャンプ場",pref:"鳥取",area:"北栄町",mtn:"大山方面(北側の海沿い)",auto:"yes",power:"一部",site:4800,adult:0,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:false,lastIn:"15:00〜17:00",late:false,drive:165,conf:"mid",src:"https://www.walkerplus.com/spot/ar0831s07840/",note:"オート45サイト。松林の中で、温水シャワーと炊事棟あり。受付は17時まで。"},
+{id:"mitara",name:"ミターラオートキャンプ場",pref:"鳥取",area:"江府町",mtn:"毛無山・三平山・大山",auto:"yes",power:"不明",site:2200,adult:300,months:[5,6,7,8,9,10],snow:false,lastIn:"不明",late:null,drive:150,conf:"low",src:"https://hinata.me/article/1282964971831116786",note:"5〜10月のみ。1泊2日で2,200円/区画、管理費300円/人。冬は閉まっています。"},
+{id:"montbell-daisen",name:"モンベル大山キャンプサイト",pref:"鳥取",area:"大山町",mtn:"大山(夏山登山口の目の前)",auto:"yes",power:"一部",site:5200,adult:0,months:[4,5,6,7,8,9,10,11],maybe:[12,1,2,3],snow:true,lastIn:"受付 9:00〜18:00(オートはIN 15:00)",late:true,drive:150,conf:"hi",src:"https://www.walkerplus.com/spot/ar0831s506880/price.html",note:"オートサイト5,200円〜。12〜3月は積雪状況で休業。利用日の2日前まで予約可。直火・BBQ・花火は不可。"},
+{id:"morinokuni",name:"森の国 いこいの森キャンプ場",pref:"鳥取",area:"大山町赤松",mtn:"大山(米子ICから約8km)",auto:"yes",power:"5区画のみ",site:0,adult:2600,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"IN 13:00(事務所は9:00〜17:30)",late:false,drive:140,conf:"mid",src:"https://www.sanin.com/daisen/morinokuni/",note:"大人1人あたり、入場料1,500円+オートサイト1,100円〜で約2,600円。区画料金はなく人数制なので、1人だと割高になりにくい反面、人数が増えると高くなります。通年営業・水曜定休。公式の営業カレンダー(2026年9月〜2027年4月)では12月1〜18日と31日、1月1日が休園とみられ、12日の週末は休みの可能性が高い。オートは40区画とする情報があり、荷下ろし後に車を別の駐車場へ移す運用との紹介もあるため、横付けできるかは予約時に確認を。"},
+{id:"dacg",name:"DACG 大山オートキャンプ場",pref:"鳥取",area:"伯耆町",mtn:"大山(米子道溝口ICから約15分)",auto:"yes",power:"不明",site:4400,adult:null,months:null,snow:true,lastIn:"IN 14:00 / OUT 11:00",late:null,drive:150,conf:"low",src:"https://www.allway-japan.com/zh/?p=145227",note:"スタンダードサイトは平日4,400円(税込・上記の税別表示から計算)。ハイシーズンは約8,250円。土曜は平日より高い可能性があり、土曜料金は未確認。ワイドサイト(車2台)もあり。チェックアウトが11時までで日曜の早出向き。冬季の営業は未確認。"},
+{id:"fbi-daisen",name:"FBI DAISEN",pref:"鳥取",area:"伯耆町小林",mtn:"大山(眺望)",auto:"yes",power:"プライベートサイトのみ",site:1000,adult:null,months:[4,5,6,7,8,9,10,11],snow:false,lastIn:"IN 14:00 / OUT 12:00",late:null,drive:150,conf:"low",src:"https://hinata.me/article/1290193483910562129",note:"フリーのオートキャンプサイトで1張あたり1,000円〜(2021年の情報で古い)。電源付きプライベートサイトは6,600円〜。営業は4〜11月とされ、冬は閉まっている見込み。土曜に泊まると金曜の宿泊が無料になるという紹介もあります。"},
+{id:"rivertrip",name:"リバートリップオートキャンプ場",pref:"鳥取",area:"岩美町",mtn:"鳥取東部(山陰近畿道 岩美ICから約15分)",auto:"yes",power:"一部",site:3000,adult:500,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"受付 9:00〜18:00",late:true,drive:200,conf:"mid",src:"https://www.nap-camp.com/tottori/16104",note:"オートサイトは12〜3月が3,000円、4〜11月が3,500円(1区画1泊)。施設利用料は大人500円、小学生200円。1サイトに車1台まで乗り入れ可。冬も料金が設定されている。大山や中国山地からは遠く、鳥取東部の山向き。"},
+{id:"azo",name:"鳥取市安蔵森林公園",pref:"鳥取",area:"鳥取市河内",mtn:"安蔵渓谷(鳥取市街から車で約35分)",auto:"yes",power:"全区画AC",site:4400,adult:null,months:[6,7,8,9,10,11],maybe:[12],snow:true,lastIn:"受付 9:00〜17:00 / IN 15:30 / OUT 15:00",late:false,drive:190,conf:"mid",src:"https://summer.walkerplus.com/odekake/detail/ar0831s14292/data.html",note:"オート11区画(全区画AC電源・水道・流し台付き)で4,400円。台風被害で閉園していたが2026年6月27日に再開。営業は11月30日までとされ、積雪で日程が変わる。冬は閉まっている見込み。"},
+{id:"sanno",name:"山王谷キャンプ場",pref:"鳥取",area:"鳥取市佐治町",mtn:"鳥取市佐治(鳥取道 用瀬ICから約45分)",auto:"unknown",power:"なし",site:1300,adult:500,months:[4,5,6,7,8,9,10,11],snow:false,lastIn:"IN 13:00〜17:00 / OUT 12:00",late:false,drive:170,conf:"mid",src:"https://www.nap-camp.com/tottori/12346",note:"テントサイト1区画1,300円+入村料500円/人。4〜11月の営業で冬季休業。車はサイトの近くまで行けるが、場所によっては階段で手運びという口コミがあり、横付けできるかは未確認。"},
+{id:"nanbu",name:"南部町森林公園キャンプ場",pref:"鳥取",area:"南部町下中谷",mtn:"大山方面(緑水湖の近く)",auto:"unknown",power:"なし",site:500,adult:100,months:null,snow:true,lastIn:"不明",late:null,drive:150,conf:"low",src:"https://www.pref.tottori.lg.jp/secure/824163/23yagaikatudou1.pdf",note:"県の資料では、テント1張500円、キャンプベース500円、中学生以上100円/人。古い資料で、オートサイトの有無と冬季の営業は未確認。シーズン中は不定休。"},
+{id:"sanbe-kitanohara",name:"三瓶山北の原キャンプ場",pref:"島根",area:"大田市三瓶町",mtn:"三瓶山(北の原)",auto:"yes",power:"AC電源サイトあり",site:4800,adult:null,months:[4,5,6,7,8,9,10,11],snow:false,lastIn:"IN 15:00〜17:00 / OUT 11:00",late:false,drive:210,conf:"mid",src:"https://www.walkerplus.com/spot/ar0832s07846/data.html",note:"オート73区画。テント持込オートサイトは小4,800円・大5,200円、AC電源サイトは5,600円(いずれもレギュラー料金で、季節により変動)。キャンプの営業は4〜11月末で冬はケビンのみ通年。完全予約制で当日受付なし。一般のフリーサイトは車の乗り入れ不可。"},
+{id:"hiba-kenmin",name:"ひろしま県民の森キャンプ場",pref:"広島",area:"庄原市西城町",mtn:"比婆山連峰",auto:"unknown",power:"不明",site:2200,adult:null,months:null,snow:true,lastIn:"受付 8:00〜18:00",late:false,drive:170,conf:"low",src:"https://dive-hiroshima.com/explore/108/",note:"テントサイト2,200円、常設テント3,700円。オートキャンプではなくキャンプ場本来の姿を守っているとされ、車の横付けは未確認。駐車場は無料600台だが冬季は利用できないと書かれている。不定休で、問い合わせは0824-84-2020。"},
+{id:"bihoku",name:"国営備北丘陵公園 備北オートビレッジ",pref:"広島",area:"庄原市",mtn:"比婆山・道後山方面(庄原IC約10分)",auto:"yes",power:"不明",site:3000,adult:1000,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"不明",late:null,drive:160,conf:"low",src:"https://rurubu.jp/andmore/spot/80034618",note:"宿泊は3,000円〜(サイトにより異なる)。ほかに大人1人850円(2026年7月1日から1,000円。入園料込み)、小中学生は無料。IN 14:00〜18:00、OUT 8:00〜12:00。月曜休み(繁忙期を除く)と12月31日・1月1日以外に休みの記載がなく、冬も営業しているとみられる。"},
+{id:"kujusanso",name:"久住山荘南登山口キャンプ場",pref:"大分",area:"竹田市久住町",mtn:"久住山・中岳(くじゅう連山南麓)",auto:"yes",power:"不明",site:null,adult:null,months:null,snow:true,lastIn:"不明",late:null,drive:360,conf:"low",src:"https://www.nap-camp.com/oita/12085",note:"標高800m、オートキャンプは全区画で車の乗り入れ可。管理人常駐。バンガローは3,300〜9,900円/棟。サイト料金と冬の営業は確認できなかった。浅口からは遠く、前泊して登る場合向き。"},
+{id:"senbon",name:"千本高原キャンプ場",pref:"愛媛",area:"久万高原町",mtn:"久万高原(松山IC約33km。石鎚・瓶ヶ森方面)",auto:"yes",power:"なし",site:1200,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"IN 13:00 / OUT 12:00",late:null,drive:200,conf:"low",src:"https://www.mapple.net/region/a0603070000_g04010702/spot/",note:"オートB〜Eサイトは1区画1,200円、F・Gサイトは2,000円。通年の営業だが、冬(12月〜3月)は炊事棟とトイレが凍結する可能性あり。予約制で、支払いは道の駅「天空の郷さんさん」。古い掲載のため料金は要確認。瓶ヶ森・伊予富士の登山口までは距離があるはず。"},
+{id:"onbara",name:"恩原高原オートキャンプ場",pref:"岡山",area:"鏡野町上齋原",mtn:"氷ノ山後山那岐国定公園(後山・那岐山方面)",auto:"yes",power:"あり",site:null,adult:null,months:[5,6,7,8,9,10],maybe:[4],snow:false,lastIn:"キャンプ 14:00〜翌13:00(IN 17:00まで)",late:false,drive:130,conf:"mid",src:"https://www.okayama-kanko.jp/spot/11735",note:"標高700m、全54区画が駐車場付きの区画サイト。開設は4月下旬〜10月末で、11月〜4月中旬は休業。料金は公式サイトで確認が必要。"},
+{id:"wake-utsukushii",name:"和気美しい森",pref:"岡山",area:"和気町木倉",mtn:"天神山(登山道あり)・和気町周辺",auto:"yes",power:"不明",site:null,adult:null,months:null,snow:false,lastIn:"不明",late:null,drive:60,conf:"low",src:"https://www.okayama-kanko.jp/okatabi/891/page",note:"標高約400m。車の乗り入れできるテントサイトがあり、キャンプサイトは大10・小5。バンガロー3室。年末年始のみ休み。料金と冬の営業は確認できなかった。山陽道和気ICから約20分。"},
+{id:"nagi-riverside",name:"彩灯り nagi riverside base",pref:"岡山",area:"美作市(那岐の山麓)",mtn:"那岐山方面(美作IC付近)",auto:"unknown",power:"不明",site:3000,adult:null,months:null,snow:true,lastIn:"不明",late:null,drive:110,conf:"low",src:"https://www.nap-camp.com/okayama/16855/plans",note:"区画サイト(100㎡、10名まで)は平日2,000円、土曜3,000円、ハイシーズン5,000円。駐車は1台まで無料で、追加は500円/台。サイトに車を横付けできるかと冬の営業は未確認。"},
+{id:"yamamori",name:"やまもり温泉キャンプ場",pref:"鳥取",area:"倉吉市関金町山守",mtn:"倉吉・三朝エリア",auto:"yes",power:"不明",site:4700,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"不明",late:null,drive:170,conf:"low",src:"https://map.camp-quests.com/campmap-cat/tottori/",note:"キャンプクエストの掲載ではファミリー4,700円、車ソロ2,500円で通年営業。2024年10月に再オープンしたとhinataにある。冬の営業と実際の料金は未確認。"},
+{id:"ikkodaira",name:"一向平キャンプ場",pref:"鳥取",area:"琴浦町野井倉",mtn:"大山(東側。大山隠岐国立公園内)",auto:"yes",power:"不明",site:5000,adult:null,months:[3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"不明",late:null,drive:150,conf:"low",src:"https://map.camp-quests.com/campmap-cat/tottori/",note:"キャンプクエストでは5,000円で3月〜12月の営業。ただしキャンピズムフィールドでは閉場と書かれていて情報が食い違う。営業しているか要確認。"},
+{id:"kagamigasaru",name:"休暇村奥大山 鏡ヶ成キャンプ場",pref:"鳥取",area:"江府町御机",mtn:"奥大山・毛無山方面(標高約920m)",auto:"yes",power:"不明",site:5230,adult:null,months:[5,6,7,8,9,10],snow:false,lastIn:"不明",late:null,drive:150,conf:"low",src:"https://map.camp-quests.com/campmap-cat/tottori/",note:"キャンプクエストでは5,230円で5月上旬〜10月下旬の営業。冬は閉まっている。"},
+{id:"kume-utsukushii",name:"久米南美しい森",pref:"岡山",area:"久米南町",mtn:"岡山県北東部(那岐山・後山方面へ車で約1時間弱とみられる)",auto:"yes",power:"不明",site:2080,adult:null,months:null,snow:false,lastIn:"不明",late:null,drive:75,conf:"mid",src:"https://www.nap-camp.com/okayama/10192",note:"オートサイトは1サイト1泊2,080円(1台まで)、一般サイトは1,030円。岡山ICから約50分、津山市街から約24km。シャワーは1回103円。冬の営業は未確認なので予約時に確認を。"},
+{id:"teshaku",name:"帝釈峡まほろばの里",pref:"広島",area:"庄原市東城町",mtn:"帝釈峡(道後山・比婆山方面へ車で約1時間とみられる)",auto:"yes",power:"不明",site:3500,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"IN 10:00〜 / OUT 翌10:00(受付9:00〜17:00)",late:false,drive:130,conf:"mid",src:"https://dive-hiroshima.com/explore/235/",note:"オートサイト1泊3,500円、テントサイト2,000円。水曜と12月29日〜1月4日は休み。冬の営業は定休日の記載から可能とみられるが、積雪時の道は未確認。"},
+{id:"tsuguro",name:"津黒高原キャンプ場",pref:"岡山",area:"真庭市蒜山下和",mtn:"蒜山三座・津黒山",auto:"yes",power:"AC電源は+500円",site:5600,adult:null,months:[4,5,6,7,8,9,10,11],snow:false,lastIn:"IN 13:00 / OUT 10:00",late:false,drive:120,conf:"mid",src:"https://www.okayama-kanko.jp/spot/detail_11376.html",note:"オートサイトはAC電源なし5,600円、電源あり(800Wまで)6,100円。フリーサイトは1人1,100円。12月〜3月は休業なので冬は使えない。"},
+{id:"ishizuchi-fureai",name:"石鎚ふれあいの里",pref:"愛媛",area:"西条市中奥",mtn:"石鎚山(いよ小松ICから約30分)",auto:"unknown",power:"不明",site:0,adult:500,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"受付 9:00〜18:00",late:false,drive:180,conf:"mid",src:"https://summer.walkerplus.com/odekake/detail/ar0938s07878/data.html",note:"キャンプ(素泊まり)は大人500円、小中学生250円。サイトはフリー10区画で、車を横付けできるかは未確認。年末年始のみ休業。ケビンは6棟。"},
+{id:"hiruzen-kogen",name:"休暇村蒜山高原キャンプ場",pref:"岡山",area:"真庭市",mtn:"蒜山三座・皆ヶ山",auto:"yes",power:"一部",site:4000,adult:600,months:[4,5,6,7,8,9,10,11],snow:false,lastIn:"IN 13:00〜",late:null,drive:110,conf:"mid",src:"https://www.walkerplus.com/article/1005873/",note:"AC電源付きは4,000円+管理費600円/人。電源なしはもう少し安い(旧情報で約3,100円)。4月〜11月上旬の営業。"},
+{id:"osayama",name:"大佐山オートキャンプ場",pref:"岡山",area:"新見市",mtn:"大佐山",auto:"yes",power:"ほぼ全区画",site:null,ref:6950,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"スマートチェックイン(遅着しやすい)",late:true,drive:120,conf:"mid",src:"https://www.honda.co.jp/outdoor/autocamp/chugoku/osayama",note:"目安総額は大人2+子2で約6,950円。通年・火曜定休とする案内と、4〜12月とする案内があるので、冬は電話で確認を。"},
+{id:"ushiroyama",name:"後山キャンプ場",pref:"岡山",area:"美作市",mtn:"後山",auto:"unknown",power:"なし",site:0,adult:0,free:true,months:[5,6,7,8,9,10],maybe:[4,11],snow:false,lastIn:"予約不要",late:true,drive:140,conf:"hi",src:"https://www.okayama-kanko.jp/spot/11485",note:"無料・予約不要。11月下旬〜4月上旬は休業。駐車場は40台。車をサイトに横付けできるかは未確認。水道は生水。"},
+{id:"ogidani",name:"ACN大鬼谷オートキャンプ場",pref:"広島",area:"庄原市",mtn:"備北方面(庄原)",auto:"yes",power:"一部",site:null,ref:5000,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"不明",late:null,drive:150,conf:"mid",src:"https://www.honda.co.jp/outdoor/autocamp/chugoku/ogidani/",note:"目安総額は大人2+子2で約5,000円。通年営業。場内の露天風呂は大人400円。"},
+{id:"osorakan",name:"恐羅漢エコロジーキャンプ場",pref:"広島",area:"安芸太田町",mtn:"恐羅漢山・砥石郷山",auto:"yes",power:"一部",site:3700,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:true,lastIn:"土曜 〜19:00 / 平日 〜17:00",late:true,drive:170,conf:"mid",src:"https://www.nap-camp.com/hiroshima/10818",note:"電源なしオート3,700〜5,300円、電源付き4,700〜6,300円。降雪でクローズあり。予約なしの当日利用は17時までに電話。"},
+{id:"yasaka",name:"弥栄キャンプ場",pref:"山口",area:"岩国市",mtn:"西中国山地(広島・山口県境)",auto:"yes",power:"不明",site:2000,adult:null,months:[3,4,5,6,7,8,9,10,11],snow:false,lastIn:"IN 16:00 / OUT 9:00",late:false,drive:160,conf:"low",src:"https://www.mapple.net/region/a0602000000_g04010702_s-season=summer/spot/",note:"オート1区画2,000円。チェックアウトが9時と早いので、日曜の早出向き。営業日は要問い合わせ。"},
+{id:"matsuyama",name:"松山市野外活動センター",pref:"愛媛",area:"松山市",mtn:"松山近郊",auto:"yes",power:"オプション",site:3840,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:false,lastIn:"IN 14:00 / OUT 13:00",late:null,drive:150,conf:"low",src:"https://www.mapple.net/region/a0603070000_g04010702_s-season=summer/spot/",note:"オートのフリーサイト3,840円、個別サイト4,600円。AC電源は+1,530円。"},
+{id:"kiri",name:"霧の高原キャンプ場",pref:"愛媛",area:"四国中央市",mtn:"四国中央市",auto:"yes",power:"オプション",site:4400,adult:null,months:[4,5,6,7,8,9,10],snow:false,lastIn:"IN 14:00 / OUT 11:00",late:null,drive:170,conf:"low",src:"https://www.mapple.net/region/a0603070000_g04010702_s-season=summer/spot/",note:"4月1日〜10月31日の営業。オート4,400円、AC電源は+550円。"},
+{id:"gakujin",name:"四国山岳植物園 岳人の森",pref:"徳島",area:"高城山周辺",mtn:"高城山",auto:"yes",power:"オプション",site:0,adult:1800,months:[4,5,6,7,8,9,10,11],maybe:[12],snow:false,lastIn:"IN 14:00〜17:00",late:false,drive:210,conf:"mid",src:"https://www.nap-camp.com/tokushima/12496/plans",note:"大人1泊1,800円(入園料込み・税別)、AC電源+1,000円。4月1日〜11月30日。12月以降はスタッドレス必須・4WD推奨などの条件付きで宿泊できる(電話予約 088-677-1147)。国道193号は道が狭いので運転注意。"},
+{id:"tatsuoka",name:"龍岡キャンプ場",pref:"愛媛",area:"今治市",mtn:"今治(鈍川温泉が近い)",auto:"yes",power:"なし",site:0,adult:0,free:true,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:false,lastIn:"出入り自由",late:true,drive:115,conf:"mid",src:"https://www.mapple.net/region/a0603070000_g04010702/spot/",note:"国道沿いの無料キャンプ場で、車の乗り入れが可能。出入り自由なので遅着向き。設備は最小限のはず(要確認)。"},
+{id:"ishizuchi",name:"石鎚山ハイウェイオアシス・オートキャンプ場",pref:"愛媛",area:"西条市(石鎚山SA隣接)",mtn:"石鎚山",auto:"yes",power:"オート・フリー各10区画",site:null,adult:null,months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:false,lastIn:"不明",late:null,drive:160,conf:"low",src:"https://www.city.saijo.ehime.jp/uploaded/attachment/4102.pdf",note:"料金は確認できていません。通年利用可。石鎚山SAの隣で、フリーサイトは眺めがよい。"},
+{id:"hyonosen-wakasa",name:"わかさ氷ノ山キャンパーズヴィレッジ",pref:"鳥取",area:"若桜町",mtn:"氷ノ山",auto:"yes",power:"不明",site:null,adult:null,months:null,snow:true,lastIn:"不明",late:null,drive:150,conf:"low",src:"https://www.nap-camp.com/tottori/12363/plans/20025861",note:"料金・営業期間は確認できていません。オートサイトは広く、大型キャンピングカーも可。温水シャワーあり。"},
+{id:"hachi",name:"ハチ高原オートキャンプ場",pref:"兵庫",area:"養父市",mtn:"氷ノ山・鉢伏山",auto:"yes",power:"不明",site:null,adult:600,months:null,snow:true,lastIn:"不明",late:null,drive:190,conf:"low",src:"https://www.nap-camp.com/hyogo/14576/plans",note:"施設利用料は大人600円/泊。サイト料金と冬季営業は未確認。近くの岡口屋で入浴(大人500円)。"}
+];
+const KEY="campfinder.v1";
+let S={fav:{},memo:{},cmp:[],custom:[]};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const $=id=>document.getElementById(id);
+const yen=n=>n==null?"—":"¥"+n.toLocaleString("ja-JP");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const confTxt={hi:"料金の情報は新しめ",mid:"料金は目安(出典の年は不揃い)",low:"料金は古い、または未確認"};
+
+const now=new Date();
+const monthSel=$("month");
+for(let m=1;m<=12;m++){const o=document.createElement("option");o.value=m;o.textContent=m+"月";monthSel.appendChild(o)}
+monthSel.value=now.getMonth()+1;
+const all=()=>CAMPS.concat(S.custom);
+[...new Set(all().map(c=>c.pref))].forEach(p=>{const o=document.createElement("option");o.value=p;o.textContent=p;$("pref").appendChild(o)});
+
+function status(c,m){
+  if(!c.months)return"unknown";
+  if(c.months.includes(m))return(c.snow&&[12,1,2,3].includes(m))?"snow":"open";
+  if(c.maybe&&c.maybe.includes(m))return"maybe";
+  return"closed";
+}
+function cost(c,n){
+  if(c.site==null)return null;
+  return c.site+(c.adult||0)*n;
+}
+function sortKey(c,n){const v=cost(c,n);return v==null?(c.ref!=null?c.ref+100000:1e9):v}
+
+function render(){
+  const n=Math.max(1,parseInt($("adults").value)||1), m=parseInt(monthSel.value);
+  const q=$("q").value.trim(), pref=$("pref").value, mx=parseInt($("maxp").value);
+  let rows=all().filter(c=>{
+    if($("fAuto").checked&&c.auto!=="yes")return false;
+    if($("fOpen").checked){const s=status(c,m);if(s==="closed")return false}
+    if($("fLate").checked&&c.late!==true)return false;
+    if($("fPow").checked&&!/全|一部|ほぼ|オート・|AC|あり/.test(c.power||""))return false;
+    if($("fPrice").checked&&cost(c,n)==null)return false;
+    if($("fFav").checked&&!S.fav[c.id])return false;
+    if(pref&&c.pref!==pref)return false;
+    if(!isNaN(mx)){const v=cost(c,n);if(v!=null&&v>mx)return false;if(v==null&&c.ref!=null&&c.ref>mx)return false}
+    if(q){const t=[c.name,c.pref,c.area,c.mtn,c.note].join(" ");if(!t.includes(q))return false}
+    return true;
+  });
+  const so=$("sort").value;
+  rows.sort((a,b)=>so==="drive"?(a.drive??1e9)-(b.drive??1e9):so==="name"?a.name.localeCompare(b.name,"ja"):sortKey(a,n)-sortKey(b,n));
+  const priced=rows.map(c=>cost(c,n)).filter(v=>v!=null);
+  $("summary").innerHTML=`<span><b>${rows.length}</b> 件</span>`+(priced.length?`<span>最安 <b>${yen(Math.min(...priced))}</b></span>`:"")+`<span>大人${n}人・${m}月で計算</span>`;
+  const L=$("list");
+  if(!rows.length){L.innerHTML='<div class="empty">条件に合うキャンプ場がありません。「その月に営業」や「確認済み」のチェックを外してみてください。</div>';updateBar();return}
+  L.innerHTML=rows.map(c=>card(c,n,m)).join("");
+  updateBar();
+}
+function card(c,n,m){
+  const st=status(c,m), v=cost(c,n);
+  const stB={open:'<span class="b good">営業中</span>',snow:'<span class="b warn">営業中(積雪で休業の可能性)</span>',maybe:'<span class="b warn">休業の可能性あり</span>',closed:'<span class="b bad">この月は休業</span>',unknown:'<span class="b warn">営業期間 未確認</span>'}[st];
+  const autoB=c.auto==="yes"?'<span class="b good">車を横付け</span>':'<span class="b warn">横付け 未確認</span>';
+  let pr;
+  if(c.free)pr=`<div class="n free">無料</div><div class="l">1泊</div>`;
+  else if(v!=null)pr=`<div class="n">${yen(v)}</div><div class="l">${n}人・1泊${c.adult==null?"(人数加算は要確認)":""}</div>`;
+  else if(c.ref!=null)pr=`<div class="n">約${yen(c.ref)}</div><div class="l">大人2+子2の目安</div>`;
+  else pr=`<div class="n" style="font-size:16px">料金 未確認</div><div class="l">公式で確認</div>`;
+  const mapQ=encodeURIComponent(c.name+" "+c.pref);
+  const sq=encodeURIComponent(c.name+" 料金 オートサイト");
+  const chk=S.cmp.includes(c.id)?"checked":"";
+  const fav=S.fav[c.id]?"true":"false";
+  return `<article class="card ${st==="closed"?"closed":""}" data-id="${esc(c.id)}">
+  <div class="head"><div><h3>${esc(c.name)}</h3><div class="sub">${esc(c.pref)}・${esc(c.area||"")}${c.mtn?" ／ 近い山: "+esc(c.mtn):""}</div></div><div class="price">${pr}</div></div>
+  <div class="badges">${stB}${autoB}${c.late===true?'<span class="b good">遅着しやすい</span>':""}${c.power&&c.power!=="なし"&&c.power!=="不明"?`<span class="b">電源: ${esc(c.power)}</span>`:""}${c.custom?'<span class="b">自分で追加</span>':""}</div>
+  <dl class="facts">
+    <div><dt>浅口から(目安)</dt><dd>${c.drive!=null?Math.floor(c.drive/60)+"時間"+(c.drive%60?c.drive%60+"分":"")+"ほど":"—"}</dd></div>
+    <div><dt>受付</dt><dd>${esc(c.lastIn||"不明")}</dd></div>
+    <div><dt>営業</dt><dd>${c.months?monthsText(c.months):"不明"}</dd></div>
+  </dl>
+  ${c.note?`<p class="note">${esc(c.note)}</p>`:""}
+  <div class="actions">
+    <button class="star" type="button" data-act="fav" aria-pressed="${fav}" aria-label="お気に入り">★</button>
+    <label><input type="checkbox" data-act="cmp" ${chk}> 比較に入れる</label>
+    <a class="btn small" href="https://www.google.com/maps/search/?api=1&query=${mapQ}">地図</a>
+    <a class="btn small" href="https://www.google.com/search?q=${sq}">最新の料金を検索</a>
+    ${c.src?`<a class="btn small" href="${esc(c.src)}">情報の出典</a>`:""}
+    <button class="btn small" type="button" data-act="memo">メモ</button>
+    ${c.custom?'<button class="btn small" type="button" data-act="del">削除</button>':""}
+  </div>
+  ${c.src&&!c.custom?`<div class="sub" style="font-size:12px">${confTxt[c.conf]||""}</div>`:""}
+  <div class="memoBox" hidden><textarea class="memo" data-act="memoText" placeholder="受付の電話番号、予約のコツなど">${esc(S.memo[c.id]||"")}</textarea></div>
+  </article>`;
+}
+function monthsText(a){
+  if(a.length===12)return"通年";
+  const s=[...a].sort((x,y)=>x-y);let out=[],st=s[0],pv=s[0];
+  for(let i=1;i<=s.length;i++){if(s[i]!==pv+1){out.push(st===pv?st+"月":st+"〜"+pv+"月");st=s[i]}pv=s[i]}
+  return out.join("、");
+}
+function updateBar(){
+  const k=S.cmp.length;
+  $("cmpbar").classList.toggle("on",k>0);
+  $("cmpTxt").textContent=k+"件を選択中(最大3件)";
+  $("cmpGo").disabled=k<2;
+}
+function findC(id){return all().find(c=>c.id===id)}
+$("list").addEventListener("click",e=>{
+  const t=e.target.closest("[data-act]");if(!t)return;
+  const id=t.closest(".card").dataset.id, act=t.dataset.act;
+  if(act==="fav"){S.fav[id]=!S.fav[id];if(!S.fav[id])delete S.fav[id];save();render()}
+  else if(act==="memo"){const b=t.closest(".card").querySelector(".memoBox");b.hidden=!b.hidden}
+  else if(act==="del"){S.custom=S.custom.filter(c=>c.id!==id);S.cmp=S.cmp.filter(x=>x!==id);save();render()}
+});
+$("list").addEventListener("change",e=>{
+  const t=e.target;if(t.dataset.act!=="cmp")return;
+  const id=t.closest(".card").dataset.id;
+  if(t.checked){if(S.cmp.length>=3){t.checked=false;$("cmpTxt").textContent="比較は3件までです";return}S.cmp.push(id)}
+  else S.cmp=S.cmp.filter(x=>x!==id);
+  save();updateBar();
+});
+$("list").addEventListener("input",e=>{
+  const t=e.target;if(t.dataset.act!=="memoText")return;
+  S.memo[t.closest(".card").dataset.id]=t.value;save();
+});
+["q","pref","sort","adults","maxp","month","fAuto","fOpen","fLate","fPow","fPrice","fFav"].forEach(id=>{$(id).addEventListener("input",render);$(id).addEventListener("change",render)});
+
+$("cmpClear").onclick=()=>{S.cmp=[];save();render()};
+$("cmpGo").onclick=()=>{
+  const n=Math.max(1,parseInt($("adults").value)||1), m=parseInt(monthSel.value);
+  const cs=S.cmp.map(findC).filter(Boolean);
+  const costs=cs.map(c=>cost(c,n)), min=Math.min(...costs.filter(v=>v!=null));
+  const row=(l,f,best)=>`<tr><th>${l}</th>${cs.map((c,i)=>`<td class="${best&&best(c,i)?"best":""}">${f(c,i)}</td>`).join("")}</tr>`;
+  const stT={open:"営業中",snow:"営業中(積雪注意)",maybe:"休業の可能性",closed:"休業",unknown:"未確認"};
+  $("mBody").innerHTML=`<table><thead><tr><th></th>${cs.map(c=>`<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>
+  ${row(`1泊(${n}人)`,(c,i)=>c.free?"無料":costs[i]!=null?yen(costs[i]):(c.ref!=null?"約"+yen(c.ref)+"(2+2の目安)":"未確認"),(c,i)=>c.free||costs[i]===min)}
+  ${row("サイト料金",c=>yen(c.site))}
+  ${row("1人あたり",c=>c.adult==null?"未確認":yen(c.adult))}
+  ${row("営業",c=>c.months?monthsText(c.months):"不明")}
+  ${row(m+"月の状況",c=>stT[status(c,m)])}
+  ${row("車の横付け",c=>c.auto==="yes"?"できる":"未確認")}
+  ${row("電源",c=>esc(c.power||"不明"))}
+  ${row("受付",c=>esc(c.lastIn||"不明"))}
+  ${row("浅口から",c=>c.drive!=null?c.drive+"分(目安)":"—",(c)=>c.drive===Math.min(...cs.map(x=>x.drive??1e9)))}
+  ${row("近い山",c=>esc(c.mtn||"—"))}
+  </tbody></table>`;
+  $("modal").classList.add("on");
+};
+$("mClose").onclick=()=>$("modal").classList.remove("on");
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("on")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("modal").classList.remove("on")});
+
+$("addForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const num=id=>{const v=parseInt($(id).value);return isNaN(v)?null:v};
+  const c={id:"c"+Date.now(),custom:true,name:$("aName").value.trim(),pref:$("aPref").value.trim()||"その他",area:"",mtn:$("aMtn").value.trim(),auto:$("aAuto").value,power:"不明",site:num("aSite"),adult:num("aAdult"),months:[1,2,3,4,5,6,7,8,9,10,11,12],snow:false,lastIn:"不明",late:null,drive:num("aDrive"),conf:"low",src:"",note:"",free:num("aSite")===0&&(num("aAdult")||0)===0};
+  if(!c.name)return;
+  S.custom.push(c);save();$("addForm").reset();
+  const p=$("pref");if(![...p.options].some(o=>o.value===c.pref)){const o=document.createElement("option");o.value=c.pref;o.textContent=c.pref;p.appendChild(o)}
+  render();
+});
+
+$("notice").textContent="料金は税込・1区画1泊の目安です。サイトの料金は日や時期で変わるので、予約の前に公式で確認してください。冬は積雪で急に休業することがあります。";
+$("foot").textContent="浅口市からの時間は目安です(高速を使った場合の概算)。出典は各キャンプ場の「情報の出典」から開けます。";
+render();
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
+</body>
+</html>
