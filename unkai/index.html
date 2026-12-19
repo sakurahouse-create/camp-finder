@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雲海チャンス予報</title>
+<meta name="theme-color" content="#14233c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky:#14233c;--sky2:#203a5e;--dawn:#f39a5b;--ink:#f3f1ec;--mut:#b7c0cf;--card:#1b2d4a;--line:#2c4468;--good:#ffcf5c;--mid:#8fc3ff;--bad:#6c7c95}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sky);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+header{position:relative;background:linear-gradient(180deg,#0e1a2e 0%,#2a4670 55%,#e68d55 100%);padding-top:calc(env(safe-area-inset-top,0px) + 28px);overflow:hidden}
+header svg{display:block;width:100%;height:auto;margin-top:-10px}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0;font-weight:900}
+.lead{color:#dfe6f2;margin:.5em 0 0;font-size:15px}
+.best{position:relative;margin-top:14px;font-size:15px;color:#fff}
+.best b{font-size:clamp(22px,5vw,30px);display:block;line-height:1.2}
+.days{display:flex;gap:8px;overflow-x:auto;padding-block:16px}
+.days button{flex:none;min-height:44px;padding:6px 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.days button[aria-pressed=true]{background:var(--dawn);border-color:var(--dawn);color:#1a1206;font-weight:700}
+button:focus-visible{outline:3px solid var(--good);outline-offset:2px}
+.list{display:grid;gap:12px;padding-bottom:28px}
+.spot{background:var(--card);border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.top{display:flex;align-items:baseline;gap:10px}
+.top h2{font-size:18px;margin:0;flex:1}
+.top small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.score{font-size:30px;font-weight:900;line-height:1}
+.score span{font-size:13px;font-weight:400;color:var(--mut)}
+.bar{height:8px;border-radius:4px;background:#0f1c30;margin:8px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 14px;font-size:13px;color:var(--mut)}
+.f div b{color:var(--ink);font-weight:700}
+.note{font-size:14px;margin:8px 0 0}
+.how{background:#101c31;padding-block:28px 40px;font-size:14px;color:var(--mut)}
+.how h3{color:var(--ink);font-size:17px;margin:0 0 8px}
+.how ul{padding-left:1.2em;margin:.4em 0}
+.msg{padding:24px 0;color:var(--mut)}
+@media(prefers-reduced-motion:no-preference){.cl{animation:drift 14s ease-in-out infinite alternate}}
+@keyframes drift{to{transform:translateX(-24px)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="pad"><div class="wrap">
+    <h1>雲海チャンス予報</h1>
+    <p class="lead">中国山地の展望地ごとに、夜明け（6時ごろ）に雲海が出る見込みを点数にします。</p>
+    <div class="best" id="best">予報を読み込み中…</div>
+  </div></div>
+  <svg viewBox="0 0 800 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4f72"/><stop offset="1" stop-color="#26385a"/></linearGradient>
+      <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2c47"/><stop offset="1" stop-color="#14233c"/></linearGradient>
+      <linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4e6"/><stop offset="1" stop-color="#d9e2ef"/></linearGradient>
+    </defs>
+    <circle cx="610" cy="118" r="34" fill="#ffd9a0" opacity=".9"/>
+    <path d="M0 150 L120 96 L190 120 L300 52 L360 80 L420 64 L540 120 L640 100 L800 140 V220 H0Z" fill="url(#m1)"/>
+    <path d="M300 52 L330 66 L316 72 Z" fill="#f6e7da" opacity=".85"/>
+    <g class="cl" fill="url(#c)">
+      <path d="M-40 160 C30 140 80 150 130 145 C190 138 230 152 290 146 C350 140 400 150 460 144 C520 138 580 150 640 146 C700 142 760 150 860 146 V220 H-40Z" opacity=".95"/>
+      <path d="M-40 178 C40 168 120 176 200 170 C280 164 360 176 440 170 C520 164 600 176 680 170 C740 166 800 172 860 170 V220 H-40Z" fill="#eef2f8"/>
+    </g>
+    <path d="M0 220 L0 196 L70 168 L130 188 L200 150 L260 182 L330 200 L800 200 L800 220Z" fill="url(#m2)"/>
+    <path d="M560 200 L650 156 L720 180 L800 166 V220 H540Z" fill="url(#m2)"/>
+  </svg>
+</header>
+
+<main class="pad"><div class="wrap">
+  <div class="days" id="days" role="group" aria-label="日付"></div>
+  <div class="list" id="list"><p class="msg">Open-Meteo から予報を取得しています…</p></div>
+</div></main>
+
+<section class="how pad"><div class="wrap">
+  <h3>点数のしくみ（100点満点）</h3>
+  <ul>
+    <li>盆地の湿度（6時）… 霧になるほど湿っているか（30点）</li>
+    <li>夜の晴れ（前夜21時〜5時の中・上層雲）… 放射冷却で冷えるか（20点）</li>
+    <li>逆転層（山頂と盆地の気温差）… 冷気が盆地にたまるか（20点）</li>
+    <li>盆地の風（6時）… 無風に近いほど霧が残る（15点）</li>
+    <li>山頂が雲の上か（山頂の湿度）（10点）＋ 前日の雨で+5点</li>
+    <li>6時に山頂で雨なら大きく減点</li>
+  </ul>
+  <p>予報データ：Open-Meteo（気象モデルの格子値なので、谷ごとの細かい霧までは再現しません。目安としてご覧ください）。</p>
+</div></section>
+
+<script>
+{
+const S=[
+ {n:"大山",e:1729,a:[35.371,133.546],b:[35.283,133.482,330],v:"日野川の谷・米子平野"},
+ {n:"蒜山（上蒜山）",e:1202,a:[35.311,133.651],b:[35.272,133.672,480],v:"蒜山高原"},
+ {n:"比婆山・吾妻山（大膳原）",e:1240,a:[35.060,133.025],b:[34.975,133.070,330],v:"西城・庄原の盆地"},
+ {n:"道後山",e:1271,a:[35.078,133.212],b:[34.890,133.270,280],v:"東城の盆地"},
+ {n:"三瓶山",e:1126,a:[35.141,132.622],b:[35.085,132.700,420],v:"飯南・赤来の盆地"},
+ {n:"高谷山（三次の霧の海）",e:492,a:[34.823,132.860],b:[34.806,132.853,160],v:"三次盆地"},
+ {n:"備中松山城 雲海展望台",e:480,a:[34.812,133.630],b:[34.790,133.617,70],v:"高梁の谷"},
+ {n:"那岐山",e:1255,a:[35.172,134.176],b:[35.070,134.020,120],v:"津山盆地"},
+ {n:"氷ノ山",e:1510,a:[35.354,134.514],b:[35.330,134.590,300],v:"関宮の谷"},
+ {n:"竹田城（立雲峡）",e:350,a:[35.300,134.825],b:[35.340,134.850,80],v:"円山川の谷・和田山"}
+];
+const $=id=>document.getElementById(id);
+const W=["日","月","火","水","木","金","土"];
+let D=null,sel=null;
+
+function url(){
+  const lat=[],lon=[],el=[];
+  for(const s of S){lat.push(s.a[0],s.b[0]);lon.push(s.a[1],s.b[1]);el.push(s.e,s.b[2]);}
+  return "https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&elevation="+el+
+   "&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,cloud_cover_mid,cloud_cover_high,precipitation"+
+   "&wind_speed_unit=ms&timezone=Asia%2FTokyo&past_days=1&forecast_days=4";
+}
+
+function at(h,key,t){const i=h.time.indexOf(t);return i<0?null:h[key][i];}
+function pad(n){return String(n).padStart(2,"0");}
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+
+function score(s,top,bas,day){
+  const t6=day+"T06:00";
+  const prev=new Date(day+"T12:00");prev.setDate(prev.getDate()-1);const pd=ymd(prev);
+  const rh=at(bas,"relative_humidity_2m",t6),wd=at(bas,"wind_speed_10m",t6);
+  const tb=at(bas,"temperature_2m",t6),ts=at(top,"temperature_2m",t6);
+  const rhs=at(top,"relative_humidity_2m",t6),rain6=at(top,"precipitation",t6);
+  if(rh==null||ts==null)return null;
+  let cl=[],r24=0;
+  for(const t of bas.time){if((t>=pd+"T21:00"&&t<=day+"T05:00")){const i=bas.time.indexOf(t);cl.push((bas.cloud_cover_mid[i]+bas.cloud_cover_high[i])/2);}
+    if(t>=pd+"T06:00"&&t<day+"T06:00"){r24+=bas.precipitation[bas.time.indexOf(t)]||0;}}
+  const cc=cl.length?cl.reduce((a,b)=>a+b,0)/cl.length:50;
+  const lapse=(tb-ts)/((s.e-s.b[2])/100); // ℃/100m
+  const p={};
+  p.rh=rh>=97?30:rh>=93?24:rh>=88?15:rh>=80?6:0;
+  p.cc=cc<20?20:cc<40?14:cc<60?7:0;
+  p.inv=lapse<=0?20:lapse<0.4?14:lapse<0.6?7:0;
+  p.wd=wd<=1.5?15:wd<=3?10:wd<=5?4:0;
+  p.top=rhs<85?10:rhs<95?5:0;
+  p.wet=r24>=1?5:0;
+  let sc=Object.values(p).reduce((a,b)=>a+b,0);
+  if(rain6>0.2)sc=Math.round(sc*.3);
+  sc=Math.min(100,sc);
+  let note="";
+  if(rain6>0.2)note="山頂付近は雨の予報。雲海より雨具の出番かも。";
+  else if(rhs>=97)note="山頂も雲の中に入りそう（ガスの中）。";
+  else if(sc>=70)note="条件がそろっています。日の出前に展望地へ。";
+  else if(sc>=50)note="出るかも。盆地の霧が薄く広がる程度かもしれません。";
+  else if(rh<80)note="盆地が乾いていて霧ができにくそう。";
+  else if(cc>=60)note="夜の雲が多く、冷え込みが弱そう。";
+  return {sc,rh,wd,cc,lapse,tb,ts,rhs,r24,note};
+}
+
+function col(sc){return sc>=70?"var(--good)":sc>=50?"var(--dawn)":sc>=30?"var(--mid)":"var(--bad)";}
+function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function render(){
+  const rows=S.map((s,i)=>({s,r:score(s,D[i*2].hourly,D[i*2+1].hourly,sel)})).filter(x=>x.r).sort((a,b)=>b.r.sc-a.r.sc);
+  const d=new Date(sel+"T12:00");
+  const lbl=(d.getMonth()+1)+"月"+d.getDate()+"日（"+W[d.getDay()]+"）";
+  if(!rows.length){$("list").innerHTML='<p class="msg">この日の予報がありません。</p>';return;}
+  const b=rows[0];
+  $("best").innerHTML=lbl+"の朝いちばん期待できるのは<b>"+esc(b.s.n)+"　"+b.r.sc+"点</b>";
+  $("list").innerHTML=rows.map(({s,r})=>`<article class="spot">
+   <div class="top"><h2>${esc(s.n)} <small>${s.e}m・見下ろす先：${esc(s.v)}</small></h2><div class="score" style="color:${col(r.sc)}">${r.sc}<span>点</span></div></div>
+   <div class="bar"><i style="width:${r.sc}%;background:${col(r.sc)}"></i></div>
+   <div class="f">
+    <div>盆地の湿度 <b>${Math.round(r.rh)}%</b></div>
+    <div>盆地の風 <b>${r.wd.toFixed(1)}m/s</b></div>
+    <div>夜の雲 <b>${Math.round(r.cc)}%</b></div>
+    <div>気温 盆地 <b>${r.tb.toFixed(1)}℃</b> / 山頂 <b>${r.ts.toFixed(1)}℃</b></div>
+    <div>山頂の湿度 <b>${Math.round(r.rhs)}%</b></div>
+    <div>前日の雨 <b>${r.r24.toFixed(1)}mm</b></div>
+   </div>
+   ${r.note?`<p class="note">${esc(r.note)}</p>`:""}
+  </article>`).join("");
+}
+
+function days(){
+  const now=new Date(),today=ymd(now);
+  const all=[...new Set(D[0].hourly.time.map(t=>t.slice(0,10)))].filter(x=>x>today||(x===today&&now.getHours()<7));
+  sel=sel&&all.includes(sel)?sel:all[0];
+  $("days").innerHTML=all.map(x=>{const d=new Date(x+"T12:00");const t=x===today?"今朝":x===ymd(new Date(now.getTime()+864e5))?"明日の朝":"";
+    return `<button type="button" data-d="${x}" aria-pressed="${x===sel}">${t?t+" ":""}${d.getMonth()+1}/${d.getDate()}（${W[d.getDay()]}）</button>`}).join("");
+}
+
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sel=b.dataset.d;
+  for(const x of $("days").children)x.setAttribute("aria-pressed",x===b);render();});
+
+fetch(url()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(j=>{
+  D=Array.isArray(j)?j:[j];days();render();
+}).catch(e=>{
+  $("best").textContent="予報を取得できませんでした";
+  $("list").innerHTML='<p class="msg">Open-Meteo につながりませんでした（'+esc(e.message)+'）。少し待って再読み込みしてください。</p>';
+});
+}
+</script>
+</body>
+</html>
